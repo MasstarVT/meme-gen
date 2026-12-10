@@ -6,7 +6,7 @@ A meme maker that runs entirely in the browser. Upload your own images, drop the
 
 - Upload, drag in, or paste images. They are stored in your browser only and never leave your device.
 - Move, resize and rotate anything on the canvas. Images can be cropped to a circle.
-- Templates give you empty slots: click one of your images to fill the next slot.
+- Sixteen templates with preview thumbnails (pass it down, top and bottom caption, yes / no, four levels, before / after, who would win, starter pack, poster, quote card, breaking news, tier list and more). Templates give you empty slots: click one of your images to fill the next slot.
 - Animated GIF, WebP and APNG uploads keep playing, and a Download GIF button exports the result animated (up to 640px and 10 seconds).
 - The "Pass the ___ down" template reproduces the original meme's animation: the picture glides to the fish, pauses, slides off the bottom-left and re-enters from the top, so stacked copies pass it along. Any image or text layer can use the same motion. The fish is built in, so the template only needs your picture.
 - Undo/redo, layer ordering, several canvas sizes, copy to clipboard.

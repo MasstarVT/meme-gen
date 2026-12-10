@@ -29,10 +29,15 @@ const SIZES = {
 
 const mkImage = (o) => ({ id: uid(), type: 'image', name: 'Image slot', rot: 0, asset: null, mask: 'none', opacity: 1, flip: false, ...o });
 const mkText = (o) => ({ id: uid(), type: 'text', rot: 0, text: 'Text', font: 'Arial', color: '#ffffff', bold: false, align: 'center', stroke: 0, strokeColor: '#000000', ...o });
+const mkRect = (o) => ({ id: uid(), type: 'rect', rot: 0, color: '#ffffff', ...o });
 const mkArrow = (o) => ({ id: uid(), type: 'arrow', color: '#ffffff', ...o });
 
 const FISH = 'builtin-fish'; // bundled default image, assets/fish.png
 const PASS_MS = 4030; // loop length of the original pass animation
+
+const INK = '#111111';
+// An image slot that keeps its box and crops the picture to fill it.
+const slot = (name, x, y, w, h, o = {}) => mkImage({ name, x, y, w, h, cover: true, ...o });
 
 // Layout measured from the original meme. dir 1 passes down, -1 mirrors it to pass up.
 function passTemplate(w, h, dir) {
@@ -59,11 +64,170 @@ const TEMPLATES = {
     return {
       bg: '#000000',
       layers: [
-        mkImage({ name: 'Picture', x: w / 2, y: h / 2, w, h }),
+        slot('Picture', w / 2, h / 2, w, h),
         mkText({ ...cap, text: 'TOP TEXT', x: w / 2, y: 0.09 * h }),
         mkText({ ...cap, text: 'BOTTOM TEXT', x: w / 2, y: 0.91 * h }),
       ],
     };
+  },
+  'Caption above': (w, h) => {
+    const s = Math.min(w, h), bar = 0.2 * h;
+    return {
+      bg: '#ffffff',
+      layers: [
+        slot('Picture', w / 2, bar + (h - bar) / 2, w, h - bar),
+        mkText({ text: 'When you finally add the caption', color: INK, x: w / 2, y: bar / 2, w: 0.92 * w, size: 0.055 * s }),
+      ],
+    };
+  },
+  'Yes / no': (w, h) => {
+    const s = Math.min(w, h), t = { color: INK, w: 0.44 * w, size: 0.06 * s, x: 0.75 * w };
+    return {
+      bg: '#ffffff',
+      layers: [
+        slot('No', w / 4, h / 4, w / 2, h / 2),
+        slot('Yes', w / 4, 0.75 * h, w / 2, h / 2),
+        mkText({ ...t, text: 'The thing you reject', y: h / 4 }),
+        mkText({ ...t, text: 'The thing you prefer', y: 0.75 * h }),
+        mkRect({ color: INK, x: w / 2, y: h / 2, w, h: 0.006 * s }),
+        mkRect({ color: INK, x: w / 2, y: h / 2, w: 0.006 * s, h }),
+      ],
+    };
+  },
+  'Four levels': (w, h) => {
+    const s = Math.min(w, h), words = ['Normal', 'Better', 'Advanced', 'Galaxy brain'], layers = [];
+    words.forEach((text, i) => {
+      const y = ((i + 0.5) * h) / 4;
+      layers.push(slot(`Level ${i + 1}`, 0.75 * w, y, w / 2, h / 4), mkText({ text, color: INK, x: w / 4, y, w: 0.44 * w, size: 0.055 * s }));
+      if (i) layers.push(mkRect({ color: INK, x: w / 2, y: (i * h) / 4, w, h: 0.005 * s }));
+    });
+    layers.push(mkRect({ color: INK, x: w / 2, y: h / 2, w: 0.005 * s, h }));
+    return { bg: '#ffffff', layers };
+  },
+  'Me / also me': (w, h) => {
+    const s = Math.min(w, h), bar = 0.1 * h, ph = h / 2 - bar, t = { color: INK, align: 'left', bold: true, x: w / 2, w: 0.94 * w, size: 0.05 * s };
+    return {
+      bg: '#ffffff',
+      layers: [
+        mkText({ ...t, text: 'Me: I should go to sleep early', y: bar / 2 }),
+        slot('Me', w / 2, bar + ph / 2, w, ph),
+        mkText({ ...t, text: 'Also me:', y: h / 2 + bar / 2 }),
+        slot('Also me', w / 2, h / 2 + bar + ph / 2, w, ph),
+      ],
+    };
+  },
+  'Before / after': (w, h) => {
+    const s = Math.min(w, h), bar = 0.12 * h, g = 0.01 * s, t = { bold: true, w: 0.46 * w, size: 0.06 * s, y: bar / 2 };
+    return {
+      bg: '#111111',
+      layers: [
+        slot('Before', w / 4 - g / 4, bar + (h - bar) / 2, w / 2 - g / 2, h - bar),
+        slot('After', 0.75 * w + g / 4, bar + (h - bar) / 2, w / 2 - g / 2, h - bar),
+        mkText({ ...t, text: 'Before', x: w / 4 }),
+        mkText({ ...t, text: 'After', x: 0.75 * w }),
+      ],
+    };
+  },
+  'Who would win': (w, h) => {
+    const s = Math.min(w, h), side = Math.min(0.4 * w, 0.48 * h), t = { w: 0.42 * w, size: 0.045 * s, y: 0.5 * h + side / 2 + 0.07 * h };
+    return {
+      bg: '#1d1b26',
+      layers: [
+        mkText({ text: 'WHO WOULD WIN?', font: 'Impact', x: w / 2, y: 0.1 * h, w: 0.94 * w, size: 0.1 * s }),
+        slot('Left', 0.25 * w, 0.5 * h, side, side),
+        slot('Right', 0.75 * w, 0.5 * h, side, side),
+        mkText({ text: 'VS', font: 'Impact', color: '#e0532f', x: w / 2, y: 0.5 * h, w: 0.12 * w, size: 0.08 * s }),
+        mkText({ ...t, text: 'One trained professional', x: 0.25 * w }),
+        mkText({ ...t, text: 'One small annoying thing', x: 0.75 * w }),
+      ],
+    };
+  },
+  'Four panels': (w, h) => {
+    const s = Math.min(w, h), g = 0.012 * s, pw = (w - g) / 2, ph = (h - g) / 2, layers = [];
+    for (let i = 0; i < 4; i++) {
+      const x = i % 2 ? w - pw / 2 : pw / 2, y = i > 1 ? h - ph / 2 : ph / 2;
+      layers.push(slot(`Panel ${i + 1}`, x, y, pw, ph));
+    }
+    for (let i = 0; i < 4; i++) {
+      const x = i % 2 ? w - pw / 2 : pw / 2, y = (i > 1 ? h : ph) - 0.06 * h;
+      layers.push(mkText({ text: `CAPTION ${i + 1}`, font: 'Impact', x, y, w: 0.94 * pw, size: 0.055 * s, stroke: 0.004 * s }));
+    }
+    return { bg: '#ffffff', layers };
+  },
+  'Starter pack': (w, h) => {
+    const s = Math.min(w, h), top = 0.16 * h, g = 0.03 * s, pw = (w - 3 * g) / 2, ph = (h - top - 2 * g) / 2, layers = [
+      mkText({ text: 'The "___" starter pack', color: INK, bold: true, x: w / 2, y: top / 2, w: 0.94 * w, size: 0.065 * s }),
+    ];
+    for (let i = 0; i < 4; i++) {
+      layers.push(slot(`Item ${i + 1}`, g + pw / 2 + (i % 2) * (pw + g), top + ph / 2 + (i > 1 ? ph + g : 0), pw, ph));
+    }
+    return { bg: '#ffffff', layers };
+  },
+  'Labelled picture': (w, h) => {
+    const s = Math.min(w, h), t = { bold: true, w: 0.3 * w, size: 0.045 * s, stroke: 0.004 * s }, a = { thick: 0.014 * s };
+    return {
+      bg: '#35333f',
+      layers: [
+        slot('Picture', w / 2, h / 2, w, h),
+        mkArrow({ ...a, x1: 0.24 * w, y1: 0.2 * h, x2: 0.4 * w, y2: 0.36 * h }),
+        mkArrow({ ...a, x1: 0.78 * w, y1: 0.3 * h, x2: 0.62 * w, y2: 0.44 * h }),
+        mkArrow({ ...a, x1: 0.3 * w, y1: 0.82 * h, x2: 0.45 * w, y2: 0.66 * h }),
+        mkText({ ...t, text: 'Me', x: 0.2 * w, y: 0.14 * h }),
+        mkText({ ...t, text: 'My plans', x: 0.8 * w, y: 0.24 * h }),
+        mkText({ ...t, text: 'One small problem', x: 0.26 * w, y: 0.88 * h }),
+      ],
+    };
+  },
+  Poster: (w, h) => {
+    const s = Math.min(w, h), fw = 0.78 * w, fh = 0.56 * h, b = 0.008 * s;
+    return {
+      bg: '#000000',
+      layers: [
+        mkRect({ x: w / 2, y: 0.38 * h, w: fw + 4 * b, h: fh + 4 * b }),
+        mkRect({ color: '#000000', x: w / 2, y: 0.38 * h, w: fw + 2 * b, h: fh + 2 * b }),
+        slot('Picture', w / 2, 0.38 * h, fw, fh),
+        mkText({ text: 'TEAMWORK', font: 'Georgia', x: w / 2, y: 0.78 * h, w: 0.9 * w, size: 0.1 * s }),
+        mkText({ text: 'Because none of us wanted to do it alone.', font: 'Georgia', x: w / 2, y: 0.89 * h, w: 0.8 * w, size: 0.035 * s }),
+      ],
+    };
+  },
+  'Quote card': (w, h) => {
+    const s = Math.min(w, h);
+    return {
+      bg: '#1d1b26',
+      layers: [
+        slot('Face', 0.24 * w, 0.5 * h, 0.34 * s, 0.34 * s, { mask: 'circle' }),
+        mkRect({ color: '#e0532f', x: 0.47 * w, y: 0.5 * h, w: 0.008 * s, h: 0.4 * h }),
+        mkText({ text: '“I never said that.”', font: 'Georgia', align: 'left', x: 0.73 * w, y: 0.45 * h, w: 0.44 * w, size: 0.06 * s }),
+        mkText({ text: '— Someone, probably', color: '#9c98ab', align: 'left', x: 0.73 * w, y: 0.62 * h, w: 0.44 * w, size: 0.035 * s }),
+      ],
+    };
+  },
+  'Breaking news': (w, h) => {
+    const s = Math.min(w, h);
+    return {
+      bg: '#101018',
+      layers: [
+        slot('Picture', w / 2, h / 2, w, h),
+        mkRect({ color: '#c4161c', x: 0.19 * w, y: 0.715 * h, w: 0.38 * w, h: 0.07 * h }),
+        mkText({ text: 'BREAKING NEWS', bold: true, x: 0.19 * w, y: 0.715 * h, w: 0.36 * w, size: 0.04 * s }),
+        mkRect({ x: w / 2, y: 0.82 * h, w, h: 0.14 * h }),
+        mkText({ text: 'LOCAL PERSON MAKES MEME', color: INK, bold: true, align: 'left', x: w / 2, y: 0.82 * h, w: 0.94 * w, size: 0.06 * s }),
+        mkRect({ color: '#16161f', x: w / 2, y: 0.945 * h, w, h: 0.11 * h }),
+        mkText({ text: 'More on this story as it develops', align: 'left', x: w / 2, y: 0.945 * h, w: 0.94 * w, size: 0.035 * s }),
+      ],
+    };
+  },
+  'Tier list': (w, h) => {
+    const s = Math.min(w, h), tiers = [['S', '#ff7f7f'], ['A', '#ffbf7f'], ['B', '#ffff7f'], ['C', '#7fff7f'], ['D', '#7fbfff']];
+    const rh = h / tiers.length, lw = 0.16 * w, g = 0.012 * s, side = Math.min(rh - 2 * g, (w - lw - 5 * g) / 4), layers = [];
+    tiers.forEach(([name, color], r) => {
+      const y = (r + 0.5) * rh;
+      layers.push(mkRect({ color, x: lw / 2, y, w: lw, h: rh - g / 2 }), mkText({ text: name, color: INK, bold: true, x: lw / 2, y, w: lw, size: 0.08 * s }));
+      for (let i = 0; i < 4; i++) layers.push(slot(`${name}${i + 1}`, lw + g + side / 2 + i * (side + g), y, side, side));
+      if (r) layers.push(mkRect({ color: '#000000', x: w / 2, y: r * rh, w, h: g / 2 }));
+    });
+    return { bg: '#1a1a1e', layers };
   },
   Blank: () => ({ bg: '#35333f', layers: [] }),
 };
@@ -219,7 +383,7 @@ function useAsset(id, p) {
   else l = (selected() && empty(selected()) && selected()) || doc.layers.find(empty);
   if (l) {
     l.asset = id;
-    if (l.mask !== 'circle') {
+    if (l.mask !== 'circle' && !l.cover) {
       const s = Math.min(l.w / aw(a), l.h / ah(a));
       l.w = aw(a) * s; l.h = ah(a) * s;
     }
@@ -329,12 +493,16 @@ function drawAt(c, l, clean, time, pos) {
       c.drawImage(frameAt(a, time), (-aw(a) * s) / 2, (-ah(a) * s) / 2, aw(a) * s, ah(a) * s);
     } else if (!clean) {
       const u = unit();
-      c.fillStyle = 'rgba(255,255,255,.1)'; c.fill();
-      c.setLineDash([8 * u, 6 * u]); c.lineWidth = 2 * u; c.strokeStyle = 'rgba(255,255,255,.6)'; c.stroke();
-      c.fillStyle = 'rgba(255,255,255,.8)'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = 'rgba(128,128,128,.3)'; c.fill();
+      c.setLineDash([8 * u, 6 * u]); c.lineWidth = 2 * u; c.strokeStyle = 'rgba(150,150,150,.95)'; c.stroke();
+      c.fillStyle = 'rgba(150,150,150,1)'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.font = `600 ${Math.max(12 * u, Math.min(l.w, l.h) * 0.13)}px ${FONTS.Arial}`;
       c.fillText(l.name || 'Image', 0, 0, l.w * 0.9);
     }
+  } else if (l.type === 'rect') {
+    c.translate(pos.x, pos.y); c.rotate(l.rot);
+    c.fillStyle = l.color;
+    c.fillRect(-l.w / 2, -l.h / 2, l.w, l.h);
   } else if (l.type === 'text') {
     const lines = textLines(c, l), lh = l.size * (l.lh || 1.2);
     l.h = lines.length * lh;
@@ -410,7 +578,7 @@ function handles(l) {
   if (l.type === 'arrow') return [{ k: 'p1', x: l.x1, y: l.y1 }, { k: 'p2', x: l.x2, y: l.y2 }];
   const w = l.w / 2, h = (l.h || 0) / 2;
   const loc = [['nw', -w, -h], ['ne', w, -h], ['se', w, h], ['sw', -w, h], ['e', w, 0], ['w', -w, 0], ['rot', 0, -h - 28 * unit()]];
-  if (l.type === 'image') loc.push(['n', 0, -h], ['s', 0, h]);
+  if (l.type !== 'text') loc.push(['n', 0, -h], ['s', 0, h]);
   const c = Math.cos(l.rot), s = Math.sin(l.rot);
   return loc.map(([k, x, y]) => ({ k, x: l.x + x * c - y * s, y: l.y + x * s + y * c }));
 }
@@ -462,7 +630,7 @@ canvas.addEventListener('pointermove', (e) => {
       const q = toLocal(o, p);
       const f = Math.max(0.05, Math.hypot(q.x, q.y) / (Math.hypot(o.w / 2, o.h / 2) || 1));
       l.w = o.w * f;
-      if (l.type === 'image') l.h = o.h * f; else l.size = o.size * f;
+      if (l.type === 'text') l.size = o.size * f; else l.h = o.h * f;
     }
   }
   render();
@@ -501,6 +669,7 @@ function reorder(l, d) {
 function layerLabel(l) {
   if (l.type === 'text') return l.text.split('\n')[0] || 'Text';
   if (l.type === 'arrow') return 'Arrow';
+  if (l.type === 'rect') return 'Box';
   const a = assets.get(l.asset);
   return a ? a.name : `${l.name || 'Image'} (empty)`;
 }
@@ -575,6 +744,8 @@ function buildProps() {
       })),
       row('Opacity', field('range', l.opacity, (v) => (l.opacity = v), { min: 0.05, max: 1, step: 0.05 })),
       row('Flip', field('checkbox', l.flip, (v) => (l.flip = v))));
+  } else if (l.type === 'rect') {
+    rows.push(row('Color', field('color', l.color, (v) => (l.color = v))));
   } else {
     rows.push(
       row('Color', field('color', l.color, (v) => (l.color = v))),
@@ -628,10 +799,10 @@ $('#size').addEventListener('change', (e) => {
     if (l.type === 'arrow') { l.x1 *= sx; l.x2 *= sx; l.y1 *= sy; l.y2 *= sy; l.thick *= s; continue; }
     l.x *= sx; l.y *= sy; l.w *= s;
     if (l.motion && l.motion.bx != null) { l.motion.bx *= sx; l.motion.by *= sy; }
-    if (l.type === 'image') l.h *= s; else { l.size *= s; l.stroke *= s; }
+    if (l.type === 'text') { l.size *= s; l.stroke *= s; } else l.h *= s;
   }
   doc.w = w; doc.h = h;
-  sizeCanvas(); commit(); refresh();
+  sizeCanvas(); commit(); refresh(); renderTemplates();
 });
 $('#bg').addEventListener('input', (e) => { doc.bg = e.target.value; render(); });
 $('#bg').addEventListener('change', commit);
@@ -804,12 +975,28 @@ $('#copy').onclick = async () => {
 
 $('#addText').onclick = () => addLayer(mkText({ x: doc.w / 2, y: doc.h / 2, w: doc.w * 0.5, size: Math.min(doc.w, doc.h) * 0.06 }));
 $('#addArrow').onclick = () => addLayer(mkArrow({ x1: doc.w * 0.3, y1: doc.h * 0.3, x2: doc.w * 0.6, y2: doc.h * 0.6, thick: Math.min(doc.w, doc.h) * 0.034 }));
+$('#addBox').onclick = () => { const s = Math.min(doc.w, doc.h); addLayer(mkRect({ x: doc.w / 2, y: doc.h / 2, w: s * 0.4, h: s * 0.15 })); };
 $('#addSlot').onclick = () => { const s = Math.min(doc.w, doc.h) * 0.3; addLayer(mkImage({ x: doc.w / 2, y: doc.h / 2, w: s, h: s })); };
 
-$('#templates').append(...Object.keys(TEMPLATES).map((name) => el('button', {
-  textContent: name,
-  onclick: () => { Object.assign(doc, TEMPLATES[name](doc.w, doc.h)); selId = null; commit(); refresh(); },
-})));
+// Template buttons, each with a small preview drawn by the real renderer.
+function renderTemplates() {
+  const live = doc, W = 220, H = Math.round((W * live.h) / live.w);
+  const buttons = Object.keys(TEMPLATES).map((name) => {
+    const cv = el('canvas', { width: W, height: H });
+    const g = cv.getContext('2d');
+    g.setTransform(W / live.w, 0, 0, W / live.w, 0, 0);
+    try {
+      doc = { w: live.w, h: live.h, ...TEMPLATES[name](live.w, live.h) };
+      draw(g, false, 0);
+    } finally { doc = live; }
+    return el('button', {
+      title: name,
+      onclick: () => { Object.assign(doc, TEMPLATES[name](doc.w, doc.h)); selId = null; commit(); refresh(); },
+    }, cv, el('span', { textContent: name }));
+  });
+  livePos.clear();
+  $('#templates').replaceChildren(...buttons);
+}
 
 /* ---------- upload, drop, paste, keyboard ---------- */
 
@@ -847,11 +1034,13 @@ addEventListener('resize', render);
 
 sizeCanvas();
 refresh();
+renderTemplates();
 (async () => {
   try {
     const r = await fetch('assets/fish.png');
     if (r.ok) await registerAsset(FISH, 'Fish', await r.blob(), true);
   } catch {}
+  renderTemplates();
   renderAssets();
   refresh();
   const rows = (await store('readonly', (s) => s.getAll())) || [];

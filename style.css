@@ -65,6 +65,10 @@ h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: v
 .btns.col { flex-direction: column; }
 .btns.col button { text-align: left; }
 
+#templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+#templates button { display: flex; flex-direction: column; gap: 4px; padding: 4px; text-align: center; font-size: 12px; line-height: 1.2; }
+#templates canvas { width: 100%; height: auto; border-radius: 3px; display: block; }
+
 #work {
   display: flex; align-items: center; justify-content: center; padding: 20px; min-height: 0; overflow: hidden;
 }
