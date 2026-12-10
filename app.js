@@ -31,6 +31,8 @@ const mkImage = (o) => ({ id: uid(), type: 'image', name: 'Image slot', rot: 0, 
 const mkText = (o) => ({ id: uid(), type: 'text', rot: 0, text: 'Text', font: 'Arial', color: '#ffffff', bold: false, align: 'center', stroke: 0, strokeColor: '#000000', ...o });
 const mkArrow = (o) => ({ id: uid(), type: 'arrow', color: '#ffffff', ...o });
 
+const FISH = 'builtin-fish'; // bundled default image, assets/fish.png
+
 const TEMPLATES = {
   'Pass the ___ down': (w, h) => {
     const s = Math.min(w, h);
@@ -40,7 +42,7 @@ const TEMPLATES = {
         mkArrow({ x1: 0.05 * w, y1: 0.05 * h, x2: 0.5 * w, y2: 0.41 * h, thick: 0.034 * s }),
         mkArrow({ x1: 0.48 * w, y1: 0.61 * h, x2: 0.07 * w, y2: 0.97 * h, thick: 0.034 * s }),
         mkImage({ name: 'Face', x: 0.3 * w, y: 0.31 * h, w: 0.3 * s, h: 0.3 * s, mask: 'circle' }),
-        mkImage({ name: 'Fish', x: 0.76 * w, y: 0.57 * h, w: 0.46 * s, h: 0.3 * s }),
+        mkImage({ name: 'Fish', asset: FISH, x: w - 0.226 * s, y: 0.55 * h, w: 0.452 * s, h: 0.416 * s }),
         mkText({ text: 'Pass the ___\ndown', x: 0.73 * w, y: 0.27 * h, w: 0.46 * s, size: 0.055 * s }),
       ],
     };
@@ -53,8 +55,8 @@ const TEMPLATES = {
         mkArrow({ x1: 0.05 * w, y1: 0.95 * h, x2: 0.5 * w, y2: 0.59 * h, thick: 0.034 * s }),
         mkArrow({ x1: 0.48 * w, y1: 0.39 * h, x2: 0.07 * w, y2: 0.03 * h, thick: 0.034 * s }),
         mkImage({ name: 'Face', x: 0.3 * w, y: 0.69 * h, w: 0.3 * s, h: 0.3 * s, mask: 'circle' }),
-        mkImage({ name: 'Fish', x: 0.76 * w, y: 0.43 * h, w: 0.46 * s, h: 0.3 * s }),
-        mkText({ text: 'Pass the ___\nup', x: 0.73 * w, y: 0.73 * h, w: 0.46 * s, size: 0.055 * s }),
+        mkImage({ name: 'Fish', asset: FISH, x: w - 0.226 * s, y: 0.45 * h, w: 0.452 * s, h: 0.416 * s }),
+        mkText({ text: 'Pass the ___\nup', x: 0.73 * w, y: 0.76 * h, w: 0.46 * s, size: 0.055 * s }),
       ],
     };
   },
@@ -134,14 +136,54 @@ async function store(mode, fn) {
     console.warn('Image storage unavailable; images will not persist.', e);
   }
 }
-async function registerAsset(id, name, blob) {
+// Animated GIF / WebP / APNG: decode every frame so the preview and GIF export
+// can play them. Returns null for still images or where ImageDecoder is missing.
+async function decodeFrames(blob) {
+  if (!('ImageDecoder' in window) || !/gif|webp|png|avif/.test(blob.type)) return null;
+  try {
+    const dec = new ImageDecoder({ data: await blob.arrayBuffer(), type: blob.type });
+    await dec.tracks.ready;
+    const track = dec.tracks.selectedTrack;
+    if (!track.animated) { dec.close(); return null; }
+    await dec.completed;
+    const n = Math.min(track.frameCount, 240), frames = [];
+    let t = 0;
+    for (let i = 0; i < n; i++) {
+      const { image } = await dec.decode({ frameIndex: i });
+      const dur = Math.max(20, (image.duration || 100000) / 1000);
+      frames.push({ bmp: await createImageBitmap(image), t, dur });
+      t += dur;
+      image.close();
+    }
+    dec.close();
+    return n > 1 ? { frames, total: t } : null;
+  } catch (e) {
+    console.warn('Could not decode animation frames', e);
+    return null;
+  }
+}
+async function registerAsset(id, name, blob, builtin = false) {
   const url = URL.createObjectURL(blob);
   const img = new Image();
   img.src = url;
   try { await img.decode(); } catch { URL.revokeObjectURL(url); return null; }
-  const a = { id, name, url, img };
+  const a = { id, name, url, img, builtin, ...(await decodeFrames(blob)) };
   assets.set(id, a);
   return a;
+}
+function frameAt(a, t) {
+  if (!a.frames) return a.img;
+  t %= a.total;
+  return (a.frames.find((f) => t < f.t + f.dur) || a.frames[0]).bmp;
+}
+// Animated assets currently visible on the canvas.
+function animated() {
+  const s = new Set();
+  for (const l of doc.layers) {
+    const a = l.type === 'image' && l.visible !== false && assets.get(l.asset);
+    if (a && a.frames) s.add(a);
+  }
+  return [...s];
 }
 async function addFiles(files, at) {
   let n = 0;
@@ -170,8 +212,8 @@ function removeAsset(id) {
   commit();
   refresh();
 }
-const aw = (a) => a.img.naturalWidth || 300;
-const ah = (a) => a.img.naturalHeight || 300;
+const aw = (a) => (a.frames ? a.frames[0].bmp.width : a.img.naturalWidth) || 300;
+const ah = (a) => (a.frames ? a.frames[0].bmp.height : a.img.naturalHeight) || 300;
 
 // Place an asset: fill an empty slot (under the point, the selected one, or the
 // first empty one), otherwise add a new image layer.
@@ -215,7 +257,7 @@ function textLines(c, l) {
   return out;
 }
 
-function drawLayer(c, l, clean) {
+function drawLayer(c, l, clean, time) {
   c.save();
   if (l.type === 'arrow') {
     const dx = l.x2 - l.x1, dy = l.y2 - l.y1, len = Math.hypot(dx, dy) || 1;
@@ -237,7 +279,7 @@ function drawLayer(c, l, clean) {
       const s = Math.max(l.w / aw(a), l.h / ah(a));
       if (l.flip) c.scale(-1, 1);
       c.imageSmoothingQuality = 'high';
-      c.drawImage(a.img, (-aw(a) * s) / 2, (-ah(a) * s) / 2, aw(a) * s, ah(a) * s);
+      c.drawImage(frameAt(a, time), (-aw(a) * s) / 2, (-ah(a) * s) / 2, aw(a) * s, ah(a) * s);
     } else if (!clean) {
       const u = unit();
       c.fillStyle = 'rgba(255,255,255,.1)'; c.fill();
@@ -261,14 +303,14 @@ function drawLayer(c, l, clean) {
   c.restore();
 }
 
-function draw(c, clean) {
+function draw(c, clean, time = 0) {
   c.fillStyle = doc.bg;
   c.fillRect(0, 0, doc.w, doc.h);
-  for (const l of doc.layers) if (l.visible !== false) drawLayer(c, l, clean);
+  for (const l of doc.layers) if (l.visible !== false) drawLayer(c, l, clean, time);
 }
 
 function render() {
-  draw(ctx, false);
+  draw(ctx, false, performance.now());
   const u = unit();
   if (!doc.layers.length) {
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -420,6 +462,7 @@ function layerLabel(l) {
 function renderAssets() {
   $('#assets').replaceChildren(...[...assets.values()].map((a) => {
     const add = el('button', { title: `Place ${a.name}`, onclick: () => useAsset(a.id) }, el('img', { src: a.url, alt: a.name }));
+    if (a.builtin) return el('div', { className: 'thumb' }, add);
     const del = el('button', { className: 'x', title: `Remove ${a.name}`, textContent: '×', onclick: () => removeAsset(a.id) });
     del.setAttribute('aria-label', `Remove ${a.name}`);
     return el('div', { className: 'thumb' }, add, del);
@@ -508,6 +551,7 @@ function syncBar() {
   $('#redo').disabled = hi === hist.length - 1;
   $('#bg').value = doc.bg;
   $('#size').value = `${doc.w}x${doc.h}`;
+  $('#gif').hidden = !animated().length;
 }
 
 let toastTimer;
@@ -547,6 +591,153 @@ $('#download').onclick = async () => {
   el('a', { href: url, download: 'meme.png' }).click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 };
+/* ---------- animated GIF export ---------- */
+
+const GIF_MAX = 640; // longest side of an exported GIF, to keep files a sane size
+const pause = () => new Promise((r) => setTimeout(r));
+
+function lzw(px) {
+  const CLEAR = 256, EOI = 257, out = [];
+  let next = EOI + 1, size = 9, cur = 0, bits = 0;
+  const emit = (code) => {
+    cur |= code << bits; bits += size;
+    while (bits >= 8) { out.push(cur & 255); cur >>>= 8; bits -= 8; }
+  };
+  const table = new Map();
+  emit(CLEAR);
+  let prefix = px[0];
+  for (let i = 1; i < px.length; i++) {
+    const k = px[i], key = (prefix << 8) | k, hit = table.get(key);
+    if (hit !== undefined) { prefix = hit; continue; }
+    emit(prefix);
+    if (next === 4096) { emit(CLEAR); table.clear(); next = EOI + 1; size = 9; }
+    else { if (next >= 1 << size) size++; table.set(key, next++); }
+    prefix = k;
+  }
+  emit(prefix); emit(EOI);
+  if (bits > 0) out.push(cur & 255);
+  return Uint8Array.from(out);
+}
+
+// Median cut over a 15-bit colour histogram. Returns the 256-colour palette and
+// a lookup from 15-bit colour to palette index.
+function buildPalette(cnt, sr, sg, sb) {
+  const comp = [(k) => k >> 10, (k) => (k >> 5) & 31, (k) => k & 31];
+  const first = [];
+  for (let k = 0; k < 32768; k++) if (cnt[k]) first.push(k);
+  const boxes = [first];
+  while (boxes.length < 256) {
+    let best = -1, bi = -1, bax = 0;
+    boxes.forEach((b, i) => {
+      if (b.length < 2) return;
+      const lo = [31, 31, 31], hi = [0, 0, 0];
+      let n = 0;
+      for (const k of b) {
+        n += cnt[k];
+        for (let a = 0; a < 3; a++) { const v = comp[a](k); if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
+      }
+      const r = hi.map((v, a) => v - lo[a]), ax = r.indexOf(Math.max(...r));
+      const score = (r[ax] + 1) * Math.sqrt(n);
+      if (score > best) { best = score; bi = i; bax = ax; }
+    });
+    if (bi < 0) break;
+    const b = boxes[bi], f = comp[bax];
+    b.sort((x, y) => f(x) - f(y));
+    let n = 0, acc = 0, cut = 1;
+    for (const k of b) n += cnt[k];
+    for (let i = 0; i < b.length - 1; i++) { acc += cnt[b[i]]; cut = i + 1; if (acc >= n / 2) break; }
+    boxes.splice(bi, 1, b.slice(0, cut), b.slice(cut));
+  }
+  const palette = new Uint8Array(768), lut = new Uint8Array(32768);
+  boxes.forEach((b, i) => {
+    let n = 0, r = 0, g = 0, bl = 0;
+    for (const k of b) { n += cnt[k]; r += sr[k]; g += sg[k]; bl += sb[k]; lut[k] = i; }
+    palette.set([Math.round(r / n), Math.round(g / n), Math.round(bl / n)], i * 3);
+  });
+  return { palette, lut };
+}
+
+async function exportGif(progress) {
+  const anims = animated();
+  const total = Math.min(10000, Math.max(...anims.map((a) => a.total)));
+  // A frame wherever any animated image changes, on GIF's 10ms grid, 20ms apart at least.
+  const cuts = new Set([0]);
+  for (const a of anims) {
+    for (let base = 0; base < total; base += a.total) {
+      for (const f of a.frames) { const t = Math.round((base + f.t) / 10) * 10; if (t < total) cuts.add(t); }
+    }
+  }
+  const times = [];
+  for (const t of [...cuts].sort((x, y) => x - y)) if (!times.length || t - times.at(-1) >= 20) times.push(t);
+  const end = Math.max(Math.round(total / 10) * 10, times.at(-1) + 20);
+
+  const k = Math.min(1, GIF_MAX / Math.max(doc.w, doc.h));
+  const W = Math.round(doc.w * k), H = Math.round(doc.h * k);
+  const g = el('canvas', { width: W, height: H }).getContext('2d', { willReadFrequently: true });
+  g.setTransform(k, 0, 0, k, 0, 0);
+  const grab = (t) => { draw(g, true, t + 1); return g.getImageData(0, 0, W, H).data; };
+  const key = (d, i) => ((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3);
+
+  const cnt = new Uint32Array(32768), sr = new Float64Array(32768), sg = new Float64Array(32768), sb = new Float64Array(32768);
+  for (let f = 0; f < times.length; f++) {
+    const d = grab(times[f]);
+    for (let i = 0; i < d.length; i += 4) { const c = key(d, i); cnt[c]++; sr[c] += d[i]; sg[c] += d[i + 1]; sb[c] += d[i + 2]; }
+    progress(`Reading frames ${f + 1}/${times.length}`);
+    await pause();
+  }
+  const { palette, lut } = buildPalette(cnt, sr, sg, sb);
+
+  const le = (n) => [n & 255, n >> 8];
+  const out = [
+    new Uint8Array([71, 73, 70, 56, 57, 97, ...le(W), ...le(H), 0xf7, 0, 0]), palette,
+    new Uint8Array([0x21, 0xff, 11, ...[...'NETSCAPE2.0'].map((c) => c.charCodeAt(0)), 3, 1, 0, 0, 0]),
+  ];
+  let prev = null;
+  for (let f = 0; f < times.length; f++) {
+    const d = grab(times[f]), idx = new Uint8Array(W * H);
+    for (let p = 0, i = 0; p < idx.length; p++, i += 4) idx[p] = lut[key(d, i)];
+    // Only encode the rectangle that changed since the previous frame.
+    let x0 = 0, y0 = 0, x1 = W - 1, y1 = H - 1;
+    if (prev) {
+      x0 = W; y0 = H; x1 = -1; y1 = -1;
+      for (let y = 0, p = 0; y < H; y++) for (let x = 0; x < W; x++, p++) {
+        if (idx[p] !== prev[p]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      if (x1 < 0) x0 = y0 = x1 = y1 = 0;
+    }
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, px = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) px.set(idx.subarray((y0 + y) * W + x0, (y0 + y) * W + x0 + w), y * w);
+    const delay = Math.round(((times[f + 1] ?? end) - times[f]) / 10);
+    out.push(new Uint8Array([0x21, 0xf9, 4, 4, ...le(delay), 0, 0, 0x2c, ...le(x0), ...le(y0), ...le(w), ...le(h), 0, 8]));
+    const data = lzw(px);
+    for (let i = 0; i < data.length; i += 255) {
+      const n = Math.min(255, data.length - i);
+      out.push(new Uint8Array([n]), data.subarray(i, i + n));
+    }
+    out.push(new Uint8Array([0]));
+    prev = idx;
+    progress(`Encoding GIF ${f + 1}/${times.length}`);
+    await pause();
+  }
+  out.push(new Uint8Array([0x3b]));
+  return new Blob(out, { type: 'image/gif' });
+}
+$('#gif').onclick = async () => {
+  const btn = $('#gif');
+  btn.disabled = true;
+  try {
+    const blob = await exportGif(toast);
+    const url = URL.createObjectURL(blob);
+    el('a', { href: url, download: 'meme.gif' }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast(`GIF saved (${(blob.size / 1048576).toFixed(1)} MB)`);
+  } catch (e) {
+    console.error(e);
+    toast("Couldn't make the GIF");
+  }
+  btn.disabled = false;
+};
+
 $('#copy').onclick = async () => {
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': exportBlob() })]);
@@ -602,8 +793,19 @@ addEventListener('resize', render);
 sizeCanvas();
 refresh();
 (async () => {
+  try {
+    const r = await fetch('assets/fish.png');
+    if (r.ok) await registerAsset(FISH, 'Fish', await r.blob(), true);
+  } catch {}
+  renderAssets();
+  refresh();
   const rows = (await store('readonly', (s) => s.getAll())) || [];
   for (const r of rows) await registerAsset(r.id, r.name, r.blob);
   renderAssets();
   refresh();
+})();
+// Keep animated images playing in the editor.
+(function tick() {
+  if (!drag && animated().length) render();
+  requestAnimationFrame(tick);
 })();

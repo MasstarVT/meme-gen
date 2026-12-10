@@ -7,6 +7,8 @@ A meme maker that runs entirely in the browser. Upload your own images, drop the
 - Upload, drag in, or paste images. They are stored in your browser only and never leave your device.
 - Move, resize and rotate anything on the canvas. Images can be cropped to a circle.
 - Templates give you empty slots: click one of your images to fill the next slot.
+- Animated GIF, WebP and APNG uploads keep playing, and a Download GIF button exports the result animated (up to 640px and 10 seconds).
+- The fish is built in, so the "Pass the ___ down" template only needs your face image.
 - Undo/redo, layer ordering, several canvas sizes, copy to clipboard.
 
 No build step: it is plain HTML, CSS and JavaScript. To run it locally, serve the folder with any static server, for example `python -m http.server`.
