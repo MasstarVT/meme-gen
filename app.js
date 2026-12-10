@@ -41,7 +41,7 @@ const TEMPLATES = {
       layers: [
         mkArrow({ x1: 0.05 * w, y1: 0.05 * h, x2: 0.5 * w, y2: 0.41 * h, thick: 0.034 * s }),
         mkArrow({ x1: 0.48 * w, y1: 0.61 * h, x2: 0.07 * w, y2: 0.97 * h, thick: 0.034 * s }),
-        mkImage({ name: 'Face', x: 0.3 * w, y: 0.31 * h, w: 0.3 * s, h: 0.3 * s, mask: 'circle' }),
+        mkImage({ name: 'Face', x: 0.3 * w, y: 0.31 * h, w: 0.3 * s, h: 0.3 * s, mask: 'circle', motion: { dur: 2000 } }),
         mkImage({ name: 'Fish', asset: FISH, x: w - 0.226 * s, y: 0.55 * h, w: 0.452 * s, h: 0.416 * s }),
         mkText({ text: 'Pass the ___\ndown', x: 0.73 * w, y: 0.27 * h, w: 0.46 * s, size: 0.055 * s }),
       ],
@@ -54,7 +54,7 @@ const TEMPLATES = {
       layers: [
         mkArrow({ x1: 0.05 * w, y1: 0.95 * h, x2: 0.5 * w, y2: 0.59 * h, thick: 0.034 * s }),
         mkArrow({ x1: 0.48 * w, y1: 0.39 * h, x2: 0.07 * w, y2: 0.03 * h, thick: 0.034 * s }),
-        mkImage({ name: 'Face', x: 0.3 * w, y: 0.69 * h, w: 0.3 * s, h: 0.3 * s, mask: 'circle' }),
+        mkImage({ name: 'Face', x: 0.3 * w, y: 0.69 * h, w: 0.3 * s, h: 0.3 * s, mask: 'circle', motion: { dur: 2000 } }),
         mkImage({ name: 'Fish', asset: FISH, x: w - 0.226 * s, y: 0.45 * h, w: 0.452 * s, h: 0.416 * s }),
         mkText({ text: 'Pass the ___\nup', x: 0.73 * w, y: 0.76 * h, w: 0.46 * s, size: 0.055 * s }),
       ],
@@ -257,7 +257,37 @@ function textLines(c, l) {
   return out;
 }
 
+// Where a "follow the arrows" layer is at a given time: it travels along every
+// visible arrow in layer order, starting and ending just out of reach of the
+// first and last arrow so it slides in and out.
+function motionPos(l, time) {
+  const pts = [];
+  for (const a of doc.layers) if (a.type === 'arrow' && a.visible !== false) pts.push([a.x1, a.y1], [a.x2, a.y2]);
+  if (!pts.length) return l;
+  const pad = Math.max(l.w, l.h || 0) * 0.9;
+  const ext = (p, q) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1; return [p[0] + ((p[0] - q[0]) / d) * pad, p[1] + ((p[1] - q[1]) / d) * pad]; };
+  pts.unshift(ext(pts[0], pts[1]));
+  pts.push(ext(pts.at(-1), pts.at(-2)));
+  const lens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+  const dur = l.motion.dur || 2000;
+  let d = ((time % dur) / dur) * lens.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lens.length; i++) {
+    if (d <= lens[i] || i === lens.length - 1) {
+      const f = lens[i] ? d / lens[i] : 0;
+      return { x: pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, y: pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f };
+    }
+    d -= lens[i];
+  }
+  return l;
+}
+const moving = (l) => l.motion && l.type !== 'arrow' && l.visible !== false;
+const hasMotion = () => doc.layers.some(moving) && doc.layers.some((l) => l.type === 'arrow' && l.visible !== false);
+const livePos = new Map(); // id -> where a moving layer was last drawn in the editor
+
 function drawLayer(c, l, clean, time) {
+  // A moving layer holds still at its home position while it is selected.
+  const pos = moving(l) && (clean || l.id !== selId) ? motionPos(l, time) : l;
+  if (!clean) livePos.set(l.id, pos);
   c.save();
   if (l.type === 'arrow') {
     const dx = l.x2 - l.x1, dy = l.y2 - l.y1, len = Math.hypot(dx, dy) || 1;
@@ -268,7 +298,7 @@ function drawLayer(c, l, clean, time) {
     c.beginPath(); c.moveTo(l.x1, l.y1); c.lineTo(bx + ux, by + uy); c.stroke();
     c.beginPath(); c.moveTo(l.x2, l.y2); c.lineTo(bx - uy * hw, by + ux * hw); c.lineTo(bx + uy * hw, by - ux * hw); c.fill();
   } else if (l.type === 'image') {
-    c.translate(l.x, l.y); c.rotate(l.rot);
+    c.translate(pos.x, pos.y); c.rotate(l.rot);
     const a = assets.get(l.asset);
     c.beginPath();
     if (l.mask === 'circle') c.ellipse(0, 0, l.w / 2, l.h / 2, 0, 0, Math.PI * 2);
@@ -291,7 +321,7 @@ function drawLayer(c, l, clean, time) {
   } else if (l.type === 'text') {
     const lines = textLines(c, l), lh = l.size * 1.2;
     l.h = lines.length * lh;
-    c.translate(l.x, l.y); c.rotate(l.rot);
+    c.translate(pos.x, pos.y); c.rotate(l.rot);
     c.textAlign = l.align; c.textBaseline = 'middle'; c.fillStyle = l.color;
     const x = l.align === 'left' ? -l.w / 2 : l.align === 'right' ? l.w / 2 : 0;
     lines.forEach((t, i) => {
@@ -355,7 +385,8 @@ function hitLayer(l, p) {
     const t = Math.max(0, Math.min(1, ((p.x - l.x1) * dx + (p.y - l.y1) * dy) / len2));
     return Math.hypot(p.x - l.x1 - t * dx, p.y - l.y1 - t * dy) <= Math.max(l.thick * 1.6, 8 * unit());
   }
-  const q = toLocal(l, p);
+  const live = moving(l) && l.id !== selId && livePos.get(l.id);
+  const q = toLocal(live ? { ...l, x: live.x, y: live.y } : l, p);
   return Math.abs(q.x) <= l.w / 2 && Math.abs(q.y) <= (l.h || 0) / 2;
 }
 function handles(l) {
@@ -534,6 +565,14 @@ function buildProps() {
   }
   if (l.type !== 'arrow') {
     rows.push(row('Rotation', field('number', Math.round((l.rot * 180) / Math.PI), (v) => (l.rot = (v * Math.PI) / 180), { step: 1 })));
+    const follow = field('checkbox', !!l.motion, (v) => { if (v) l.motion = { dur: 2000 }; else delete l.motion; });
+    follow.addEventListener('change', buildProps);
+    rows.push(row('Follow arrows', follow));
+    if (l.motion) {
+      rows.push(
+        row('Seconds', field('number', l.motion.dur / 1000, (v) => (l.motion.dur = Math.min(10000, Math.max(200, v * 1000))), { min: 0.2, max: 10, step: 0.1 })),
+        el('p', { className: 'hint', textContent: 'Travels along the arrows whenever it is not selected. Click the canvas background to watch it.' }));
+    }
   }
   const acts = el('div', { className: 'btns' },
     el('button', { textContent: 'Duplicate', onclick: () => duplicate(l) }),
@@ -551,7 +590,7 @@ function syncBar() {
   $('#redo').disabled = hi === hist.length - 1;
   $('#bg').value = doc.bg;
   $('#size').value = `${doc.w}x${doc.h}`;
-  $('#gif').hidden = !animated().length;
+  $('#gif').hidden = !animated().length && !hasMotion();
 }
 
 let toastTimer;
@@ -659,9 +698,12 @@ function buildPalette(cnt, sr, sg, sb) {
 
 async function exportGif(progress) {
   const anims = animated();
-  const total = Math.min(10000, Math.max(...anims.map((a) => a.total)));
+  const movers = hasMotion() ? doc.layers.filter(moving) : [];
+  const total = Math.min(10000, Math.max(...anims.map((a) => a.total), ...movers.map((l) => l.motion.dur || 2000)));
   // A frame wherever any animated image changes, on GIF's 10ms grid, 20ms apart at least.
+  // Moving layers need a steady 25 frames a second on top of that.
   const cuts = new Set([0]);
+  if (movers.length) for (let t = 0; t < total; t += 40) cuts.add(t);
   for (const a of anims) {
     for (let base = 0; base < total; base += a.total) {
       for (const f of a.frames) { const t = Math.round((base + f.t) / 10) * 10; if (t < total) cuts.add(t); }
@@ -806,6 +848,6 @@ refresh();
 })();
 // Keep animated images playing in the editor.
 (function tick() {
-  if (!drag && animated().length) render();
+  if (!drag && (animated().length || hasMotion())) render();
   requestAnimationFrame(tick);
 })();
