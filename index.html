@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meme Gen</title>
+<meta name="description" content="Make memes in your browser from your own images. Nothing leaves your device.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <h1>Meme Gen</h1>
+  <div class="tools">
+    <select id="size" title="Canvas size"></select>
+    <label class="swatch">Background <input type="color" id="bg"></label>
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="copy">Copy</button>
+    <button id="download" class="primary">Download PNG</button>
+  </div>
+</header>
+
+<main>
+  <aside id="left">
+    <section>
+      <h2>Your images</h2>
+      <label class="drop">
+        <input type="file" id="file" accept="image/*" multiple hidden>
+        <strong>Upload images</strong>
+        <small>or drop / paste them anywhere</small>
+      </label>
+      <div id="assets"></div>
+      <p class="hint">Click an image to place it. Images stay in this browser and are never sent anywhere.</p>
+    </section>
+    <section>
+      <h2>Add</h2>
+      <div class="btns">
+        <button id="addText">Text</button>
+        <button id="addArrow">Arrow</button>
+        <button id="addSlot">Image slot</button>
+      </div>
+    </section>
+    <section>
+      <h2>Templates</h2>
+      <div id="templates" class="btns col"></div>
+      <p class="hint">A template replaces the canvas. Undo brings it back.</p>
+    </section>
+  </aside>
+
+  <section id="work"><canvas id="stage"></canvas></section>
+
+  <aside id="right">
+    <section>
+      <h2>Selected</h2>
+      <div id="props"></div>
+    </section>
+    <section>
+      <h2>Layers</h2>
+      <ul id="layers"></ul>
+    </section>
+  </aside>
+</main>
+
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
