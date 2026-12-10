@@ -36,6 +36,7 @@ const FISH = 'builtin-fish'; // bundled default image, assets/fish.png
 const PASS_MS = 4030; // loop length of the original pass animation
 
 const INK = '#111111';
+const ANIMATED = new Set(['Pass the ___ down', 'Pass the ___ up', 'Intensifies', 'Spinning', 'Deal with it', 'Dramatic zoom', 'Vibing', 'Orbit', 'Parade', 'Bouncing logo', 'News ticker']);
 // An image slot that keeps its box and crops the picture to fill it.
 const slot = (name, x, y, w, h, o = {}) => mkImage({ name, x, y, w, h, cover: true, ...o });
 
@@ -228,6 +229,106 @@ const TEMPLATES = {
       if (r) layers.push(mkRect({ color: '#000000', x: w / 2, y: r * rh, w, h: g / 2 }));
     });
     return { bg: '#1a1a1e', layers };
+  },
+  'Intensifies': (w, h) => {
+    const s = Math.min(w, h);
+    return {
+      bg: '#000000',
+      layers: [
+        slot('Picture', w / 2, h / 2, 1.08 * w, 1.08 * h, { motion: { kind: 'shake', dur: 400 } }),
+        mkText({ text: '[ ___ INTENSIFIES ]', font: 'Impact', x: w / 2, y: 0.9 * h, w: 0.94 * w, size: 0.085 * s, stroke: 0.006 * s, motion: { kind: 'shake', dur: 400, amt: 0.5, phase: 0.5 } }),
+      ],
+    };
+  },
+  'Spinning': (w, h) => {
+    const s = Math.min(w, h);
+    return {
+      bg: '#35333f',
+      layers: [
+        slot('Spinner', w / 2, 0.52 * h, 0.56 * s, 0.56 * s, { mask: 'circle', motion: { kind: 'spin', dur: 1500 } }),
+        mkText({ text: '___ spinning', bold: true, x: w / 2, y: 0.1 * h, w: 0.94 * w, size: 0.075 * s }),
+        mkText({ text: 'and it will not stop', x: w / 2, y: 0.93 * h, w: 0.94 * w, size: 0.045 * s }),
+      ],
+    };
+  },
+  'Deal with it': (w, h) => {
+    const s = Math.min(w, h);
+    return {
+      bg: '#101018',
+      layers: [
+        slot('Picture', w / 2, h / 2, w, h),
+        mkText({ text: '\u{1F576}️', x: w / 2, y: 0.38 * h, w: 0.5 * w, size: 0.3 * s, motion: { kind: 'drop', dur: 3000 } }),
+        mkText({ text: 'DEAL WITH IT', font: 'Impact', x: w / 2, y: 0.88 * h, w: 0.94 * w, size: 0.11 * s, stroke: 0.006 * s, motion: { kind: 'appear', dur: 3000 } }),
+      ],
+    };
+  },
+  'Dramatic zoom': (w, h) => {
+    const s = Math.min(w, h);
+    return {
+      bg: '#000000',
+      layers: [
+        slot('Picture', w / 2, h / 2, w, h, { motion: { kind: 'zoom', dur: 3000 } }),
+        mkText({ text: 'wait a minute...', font: 'Impact', x: w / 2, y: 0.88 * h, w: 0.94 * w, size: 0.08 * s, stroke: 0.006 * s, motion: { kind: 'appear', dur: 3000, at: 0.6 } }),
+      ],
+    };
+  },
+  'Vibing': (w, h) => {
+    const s = Math.min(w, h), note = { color: '#ffd166', w: 0.14 * w, size: 0.11 * s };
+    return {
+      bg: '#2b1d4a',
+      layers: [
+        slot('Viber', w / 2, 0.52 * h, 0.5 * s, 0.5 * s, { mask: 'circle', motion: { kind: 'vibe', dur: 1200 } }),
+        mkText({ ...note, text: '♫', x: 0.14 * w, y: 0.42 * h, motion: { kind: 'bounce', dur: 600 } }),
+        mkText({ ...note, text: '♪', x: 0.86 * w, y: 0.5 * h, motion: { kind: 'bounce', dur: 600, phase: 0.5 } }),
+        mkText({ text: 'me when the song is good', bold: true, x: w / 2, y: 0.1 * h, w: 0.94 * w, size: 0.06 * s }),
+      ],
+    };
+  },
+  'Orbit': (w, h) => {
+    const s = Math.min(w, h), o = (i) => ({ mask: 'circle', motion: { kind: 'orbit', dur: 3000, phase: i / 3, r: 0.31 * s } });
+    return {
+      bg: '#10131f',
+      layers: [
+        slot('Thing 1', w / 2, 0.54 * h, 0.16 * s, 0.16 * s, o(0)),
+        slot('Thing 2', w / 2, 0.54 * h, 0.16 * s, 0.16 * s, o(1)),
+        slot('Thing 3', w / 2, 0.54 * h, 0.16 * s, 0.16 * s, o(2)),
+        slot('Me', w / 2, 0.54 * h, 0.26 * s, 0.26 * s, { mask: 'circle' }),
+        mkText({ text: 'me, surrounded by my problems', bold: true, x: w / 2, y: 0.08 * h, w: 0.94 * w, size: 0.055 * s }),
+      ],
+    };
+  },
+  'Parade': (w, h) => {
+    const s = Math.min(w, h), layers = [mkText({ text: 'the squad pulling up', bold: true, x: w / 2, y: 0.2 * h, w: 0.94 * w, size: 0.075 * s })];
+    for (let i = 0; i < 4; i++) {
+      layers.push(slot(`Member ${i + 1}`, w + 0.11 * s, 0.62 * h, 0.22 * s, 0.22 * s, { mask: 'circle', motion: { kind: 'marquee', dur: 4000, phase: i / 4 } }));
+    }
+    layers.push(mkRect({ color: '#e0532f', x: w / 2, y: 0.75 * h, w, h: 0.012 * s }));
+    return { bg: '#1d1b26', layers };
+  },
+  'Bouncing logo': (w, h) => {
+    const s = Math.min(w, h);
+    return {
+      bg: '#000000',
+      layers: [
+        mkText({ text: 'will it hit the corner?', color: '#55536a', x: w / 2, y: h / 2, w: 0.9 * w, size: 0.045 * s }),
+        slot('Logo', w / 2, h / 2, 0.24 * s, 0.24 * s, { motion: { kind: 'dvd', dur: 6000 } }),
+      ],
+    };
+  },
+  'News ticker': (w, h) => {
+    const s = Math.min(w, h);
+    return {
+      bg: '#101018',
+      layers: [
+        slot('Picture', w / 2, h / 2, w, h),
+        mkRect({ color: '#c4161c', x: 0.19 * w, y: 0.715 * h, w: 0.38 * w, h: 0.07 * h }),
+        mkText({ text: 'BREAKING NEWS', bold: true, x: 0.19 * w, y: 0.715 * h, w: 0.36 * w, size: 0.04 * s, motion: { kind: 'blink', dur: 1000 } }),
+        mkRect({ x: w / 2, y: 0.82 * h, w, h: 0.14 * h }),
+        mkText({ text: 'LOCAL PERSON MAKES MEME', color: INK, bold: true, align: 'left', x: w / 2, y: 0.82 * h, w: 0.94 * w, size: 0.06 * s }),
+        mkRect({ color: '#16161f', x: w / 2, y: 0.945 * h, w, h: 0.11 * h }),
+        mkText({ text: 'More on this story as it develops  •  Experts say it is pretty funny  •', align: 'left', x: 1.7 * w, y: 0.945 * h, w: 1.4 * w, size: 0.035 * s, motion: { kind: 'marquee', dur: 6000 } }),
+      ],
+    };
   },
   Blank: () => ({ bg: '#35333f', layers: [] }),
 };
@@ -459,14 +560,66 @@ const moving = (l) => l.motion && l.type !== 'arrow' && l.visible !== false;
 const hasMotion = () => doc.layers.some(moving);
 const livePos = new Map(); // id -> where a moving layer was last drawn in the editor
 
+// Animations a layer can have. "pass" is the measured one; the rest are simple loops.
+const ANIMS = {
+  pass: 'Pass it down', spin: 'Spin', shake: 'Shake', bounce: 'Bounce', pulse: 'Pulse', wobble: 'Wobble', vibe: 'Vibe',
+  zoom: 'Zoom in', orbit: 'Orbit', marquee: 'Scroll across', dvd: 'Bounce around', drop: 'Drop in', appear: 'Appear late', blink: 'Blink',
+};
+const ANIM_MS = { pass: PASS_MS, spin: 1500, shake: 400, bounce: 1000, pulse: 800, wobble: 1200, vibe: 1200, zoom: 3000, orbit: 3000, marquee: 6000, dvd: 6000, drop: 3000, appear: 3000, blink: 1000 };
+const HAS_STRENGTH = new Set(['shake', 'bounce', 'pulse', 'wobble', 'vibe', 'zoom', 'orbit']);
+const kindOf = (l) => l.motion.kind || 'pass';
+const motionDur = (l) => l.motion.dur || ANIM_MS[kindOf(l)] || 2000;
+const noise = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+const tri = (u) => 1 - Math.abs((((u % 1) + 1) % 1) * 2 - 1);
+
+// Where and how a moving layer is drawn at a given time. `twins` are extra
+// copies (offsets from x, y) that make wrap-around motion seamless.
+function animState(l, time) {
+  const m = l.motion, kind = kindOf(l);
+  if (kind === 'pass') { const q = motionPos(l, time); return { x: q.x, y: q.y, twins: [[0, -q.wrap]] }; }
+  const dur = motionDur(l), p = (((time / dur + (m.phase || 0)) % 1) + 1) % 1, a = p * Math.PI * 2;
+  const amt = m.amt ?? 1, s = Math.min(doc.w, doc.h), st = { x: l.x, y: l.y };
+  switch (kind) {
+    case 'spin': st.rot = a; break;
+    case 'shake': { const k = Math.floor((p * dur) / 40) + (m.phase || 0) * 1000; st.x += (noise(k) - 0.5) * 0.04 * s * amt; st.y += (noise(k + 57) - 0.5) * 0.04 * s * amt; break; }
+    case 'bounce': st.y -= Math.abs(Math.sin(a / 2)) * 0.12 * s * amt; break;
+    case 'pulse': st.sc = 1 + 0.08 * amt * Math.sin(a); break;
+    case 'wobble': st.rot = Math.sin(a) * 0.2 * amt; break;
+    case 'vibe': st.rot = Math.sin(a) * 0.16 * amt; st.y -= Math.abs(Math.sin(a)) * 0.03 * s * amt; break;
+    case 'zoom': { const e = Math.min(1, p / 0.7); st.sc = 1 + 0.6 * amt * e * e * (3 - 2 * e); break; }
+    case 'orbit': { const r = (m.r ?? 0.3 * s) * amt; st.x += Math.cos(a) * r; st.y += Math.sin(a) * r; break; }
+    case 'marquee': { const span = doc.w + l.w; st.x -= p * span; st.twins = [[span, 0]]; break; }
+    case 'dvd': {
+      const hw = l.w / 2, hh = (l.h || 0) / 2;
+      st.x = hw + Math.max(0, doc.w - l.w) * tri(p * 2 + 0.1); st.y = hh + Math.max(0, doc.h - (l.h || 0)) * tri(p * 3 + 0.35);
+      break;
+    }
+    case 'drop': st.y += (1 - Math.min(1, p / 0.5)) * (m.from ?? -0.6 * doc.h); break;
+    case 'appear': st.alpha = p >= (m.at ?? 0.55) ? 1 : 0; break;
+    case 'blink': st.alpha = p < 0.5 ? 1 : 0; break;
+  }
+  return st;
+}
+
 function drawLayer(c, l, clean, time) {
-  // A moving layer holds still at its home position while it is selected.
-  const pos = moving(l) && (clean || l.id !== selId) ? motionPos(l, time) : l;
-  if (!pos.wrap) { if (!clean) livePos.set(l.id, pos); drawAt(c, l, clean, time, pos); return; }
-  const twin = { x: pos.x, y: pos.y - pos.wrap };
-  if (!clean) livePos.set(l.id, twin.y >= 0 && twin.y <= doc.h ? twin : pos);
-  drawAt(c, l, clean, time, pos);
-  drawAt(c, l, clean, time, twin);
+  // A moving layer holds still at its home position while it is selected, and
+  // in still exports (time === null).
+  if (!moving(l) || time === null || (!clean && l.id === selId)) {
+    const home = { x: l.x, y: l.y };
+    if (!clean) livePos.set(l.id, home);
+    drawAt(c, l, clean, time, home);
+    return;
+  }
+  const st = animState(l, time);
+  const all = [st, ...(st.twins || []).map(([dx, dy]) => ({ ...st, x: st.x + dx, y: st.y + dy }))];
+  if (!clean) livePos.set(l.id, all.find((q) => q.x >= 0 && q.x <= doc.w && q.y >= 0 && q.y <= doc.h) || st);
+  for (const q of all) drawAt(c, l, clean, time, q);
+}
+function place(c, l, pos) {
+  c.translate(pos.x, pos.y);
+  c.rotate(l.rot + (pos.rot || 0));
+  if (pos.sc) c.scale(pos.sc, pos.sc);
+  if (pos.alpha != null) c.globalAlpha = pos.alpha;
 }
 function drawAt(c, l, clean, time, pos) {
   c.save();
@@ -479,14 +632,14 @@ function drawAt(c, l, clean, time, pos) {
     c.beginPath(); c.moveTo(l.x1, l.y1); c.lineTo(bx + ux, by + uy); c.stroke();
     c.beginPath(); c.moveTo(l.x2, l.y2); c.lineTo(bx - uy * hw, by + ux * hw); c.lineTo(bx + uy * hw, by - ux * hw); c.fill();
   } else if (l.type === 'image') {
-    c.translate(pos.x, pos.y); c.rotate(l.rot);
+    place(c, l, pos);
     const a = assets.get(l.asset);
     c.beginPath();
     if (l.mask === 'circle') c.ellipse(0, 0, l.w / 2, l.h / 2, 0, 0, Math.PI * 2);
     else c.rect(-l.w / 2, -l.h / 2, l.w, l.h);
     if (a) {
       c.clip();
-      c.globalAlpha = l.opacity;
+      c.globalAlpha *= l.opacity;
       const s = Math.max(l.w / aw(a), l.h / ah(a));
       if (l.flip) c.scale(-1, 1);
       c.imageSmoothingQuality = 'high';
@@ -500,13 +653,13 @@ function drawAt(c, l, clean, time, pos) {
       c.fillText(l.name || 'Image', 0, 0, l.w * 0.9);
     }
   } else if (l.type === 'rect') {
-    c.translate(pos.x, pos.y); c.rotate(l.rot);
+    place(c, l, pos);
     c.fillStyle = l.color;
     c.fillRect(-l.w / 2, -l.h / 2, l.w, l.h);
   } else if (l.type === 'text') {
     const lines = textLines(c, l), lh = l.size * (l.lh || 1.2);
     l.h = lines.length * lh;
-    c.translate(pos.x, pos.y); c.rotate(l.rot);
+    place(c, l, pos);
     c.textAlign = l.align; c.textBaseline = 'middle'; c.fillStyle = l.color;
     const x = l.align === 'left' ? -l.w / 2 : l.align === 'right' ? l.w / 2 : 0;
     lines.forEach((t, i) => {
@@ -753,13 +906,18 @@ function buildProps() {
   }
   if (l.type !== 'arrow') {
     rows.push(row('Rotation', field('number', Math.round((l.rot * 180) / Math.PI), (v) => (l.rot = (v * Math.PI) / 180), { step: 1 })));
-    const pass = field('checkbox', !!l.motion, (v) => { if (v) l.motion = passDefaults(); else delete l.motion; });
-    pass.addEventListener('change', buildProps);
-    rows.push(row('Pass it down', pass));
+    const names = ['None', ...Object.values(ANIMS)];
+    const pick = dropdown(names, l.motion ? ANIMS[kindOf(l)] : 'None', (v) => {
+      const kind = Object.keys(ANIMS).find((k) => ANIMS[k] === v);
+      if (!kind) delete l.motion;
+      else l.motion = kind === 'pass' ? passDefaults() : { kind, dur: ANIM_MS[kind] };
+    });
+    pick.addEventListener('change', () => { buildProps(); syncBar(); });
+    rows.push(row('Animation', pick));
     if (l.motion) {
-      rows.push(
-        row('Loop seconds', field('number', Math.round((l.motion.dur || PASS_MS) / 10) / 100, (v) => (l.motion.dur = Math.min(10000, Math.max(500, v * 1000))), { min: 0.5, max: 10, step: 0.01 })),
-        el('p', { className: 'hint', textContent: 'Where it sits now is where it pauses. It then slides off the left edge and comes back in from the other side. It plays whenever it is not selected: click the background to watch.' }));
+      rows.push(row('Loop seconds', field('number', Math.round(motionDur(l) / 10) / 100, (v) => (l.motion.dur = Math.min(10000, Math.max(200, v * 1000))), { min: 0.2, max: 10, step: 0.05 })));
+      if (HAS_STRENGTH.has(kindOf(l))) rows.push(row('Strength', field('number', l.motion.amt ?? 1, (v) => (l.motion.amt = v), { min: 0, max: 5, step: 0.1 })));
+      rows.push(el('p', { className: 'hint', textContent: 'It plays whenever it is not selected: click the background to watch. Download GIF keeps the animation.' }));
     }
   }
   const acts = el('div', { className: 'btns' },
@@ -799,6 +957,7 @@ $('#size').addEventListener('change', (e) => {
     if (l.type === 'arrow') { l.x1 *= sx; l.x2 *= sx; l.y1 *= sy; l.y2 *= sy; l.thick *= s; continue; }
     l.x *= sx; l.y *= sy; l.w *= s;
     if (l.motion && l.motion.bx != null) { l.motion.bx *= sx; l.motion.by *= sy; }
+    if (l.motion && l.motion.r) l.motion.r *= s;
     if (l.type === 'text') { l.size *= s; l.stroke *= s; } else l.h *= s;
   }
   doc.w = w; doc.h = h;
@@ -811,7 +970,7 @@ $('#redo').onclick = () => travel(1);
 
 function exportBlob() {
   const c = el('canvas', { width: doc.w, height: doc.h });
-  draw(c.getContext('2d'), true);
+  draw(c.getContext('2d'), true, null);
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }
 $('#download').onclick = async () => {
@@ -888,11 +1047,12 @@ function buildPalette(cnt, sr, sg, sb) {
 async function exportGif(progress) {
   const anims = animated();
   const movers = doc.layers.filter(moving);
-  const total = Math.min(10000, Math.max(...anims.map((a) => a.total), ...movers.map((l) => l.motion.dur || PASS_MS)));
+  const total = Math.min(10000, Math.max(...anims.map((a) => a.total), ...movers.map(motionDur)));
   // A frame wherever any animated image changes, on GIF's 10ms grid, 20ms apart at least.
-  // Moving layers add a steady 50 frames a second, the fastest a GIF plays reliably.
+  // Moving layers add steady frames: 50 a second for the pass animation, 25 for the rest.
   const cuts = new Set([0]);
-  if (movers.length) for (let t = 0; t <= total - 20; t += 20) cuts.add(t);
+  const step = movers.some((l) => kindOf(l) === 'pass') ? 20 : 40;
+  if (movers.length) for (let t = 0; t <= total - step; t += step) cuts.add(t);
   const times = [];
   for (const t of [...cuts].sort((x, y) => x - y)) if (!times.length || t - times.at(-1) >= 20) times.push(t);
   const end = Math.max(Math.round(total / 10) * 10, times.at(-1) + 20);
@@ -987,12 +1147,12 @@ function renderTemplates() {
     g.setTransform(W / live.w, 0, 0, W / live.w, 0, 0);
     try {
       doc = { w: live.w, h: live.h, ...TEMPLATES[name](live.w, live.h) };
-      draw(g, false, 0);
+      draw(g, false, 1900);
     } finally { doc = live; }
     return el('button', {
       title: name,
       onclick: () => { Object.assign(doc, TEMPLATES[name](doc.w, doc.h)); selId = null; commit(); refresh(); },
-    }, cv, el('span', { textContent: name }));
+    }, cv, el('span', { textContent: ANIMATED.has(name) ? `${name} (GIF)` : name }));
   });
   livePos.clear();
   $('#templates').replaceChildren(...buttons);
