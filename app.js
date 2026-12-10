@@ -32,34 +32,27 @@ const mkText = (o) => ({ id: uid(), type: 'text', rot: 0, text: 'Text', font: 'A
 const mkArrow = (o) => ({ id: uid(), type: 'arrow', color: '#ffffff', ...o });
 
 const FISH = 'builtin-fish'; // bundled default image, assets/fish.png
+const PASS_MS = 4030; // loop length of the original pass animation
+
+// Layout measured from the original meme. dir 1 passes down, -1 mirrors it to pass up.
+function passTemplate(w, h, dir) {
+  const s = Math.min(w, h), y = (v) => (dir > 0 ? v : 1 - v) * h;
+  const arrow = { thick: 0.0255 * s, hl: 3.7, hw: 3.05 };
+  return {
+    bg: '#35343f',
+    layers: [
+      mkArrow({ ...arrow, x1: 0.0578 * w, y1: y(0.0556), x2: 0.5061 * w, y2: y(0.4175) }),
+      mkArrow({ ...arrow, x1: 0.482 * w, y1: y(0.6028), x2: 0.0715 * w, y2: y(1.0157) }),
+      mkImage({ name: 'Fish', asset: FISH, x: w - 0.227 * s, y: y(0.546), w: 0.454 * s, h: 0.418 * s }),
+      mkImage({ name: 'Face', x: 0.533 * w, y: y(0.484), w: 0.357 * s, h: 0.357 * s, mask: 'circle', motion: { dur: PASS_MS, dir, bx: -0.085 * w, by: y(0.992) } }),
+      mkText({ text: dir > 0 ? 'Pass the ___\ndown' : 'Pass the ___\nup', x: 0.735 * w, y: y(0.265), w: 0.46 * s, size: 0.052 * s, lh: 1.615 }),
+    ],
+  };
+}
 
 const TEMPLATES = {
-  'Pass the ___ down': (w, h) => {
-    const s = Math.min(w, h);
-    return {
-      bg: '#35333f',
-      layers: [
-        mkArrow({ x1: 0.05 * w, y1: 0.05 * h, x2: 0.5 * w, y2: 0.41 * h, thick: 0.034 * s }),
-        mkArrow({ x1: 0.48 * w, y1: 0.61 * h, x2: 0.07 * w, y2: 0.97 * h, thick: 0.034 * s }),
-        mkImage({ name: 'Face', x: 0.3 * w, y: 0.31 * h, w: 0.3 * s, h: 0.3 * s, mask: 'circle', motion: { dur: 2000 } }),
-        mkImage({ name: 'Fish', asset: FISH, x: w - 0.226 * s, y: 0.55 * h, w: 0.452 * s, h: 0.416 * s }),
-        mkText({ text: 'Pass the ___\ndown', x: 0.73 * w, y: 0.27 * h, w: 0.46 * s, size: 0.055 * s }),
-      ],
-    };
-  },
-  'Pass the ___ up': (w, h) => {
-    const s = Math.min(w, h);
-    return {
-      bg: '#35333f',
-      layers: [
-        mkArrow({ x1: 0.05 * w, y1: 0.95 * h, x2: 0.5 * w, y2: 0.59 * h, thick: 0.034 * s }),
-        mkArrow({ x1: 0.48 * w, y1: 0.39 * h, x2: 0.07 * w, y2: 0.03 * h, thick: 0.034 * s }),
-        mkImage({ name: 'Face', x: 0.3 * w, y: 0.69 * h, w: 0.3 * s, h: 0.3 * s, mask: 'circle', motion: { dur: 2000 } }),
-        mkImage({ name: 'Fish', asset: FISH, x: w - 0.226 * s, y: 0.45 * h, w: 0.452 * s, h: 0.416 * s }),
-        mkText({ text: 'Pass the ___\nup', x: 0.73 * w, y: 0.76 * h, w: 0.46 * s, size: 0.055 * s }),
-      ],
-    };
-  },
+  'Pass the ___ down': (w, h) => passTemplate(w, h, 1),
+  'Pass the ___ up': (w, h) => passTemplate(w, h, -1),
   'Top and bottom caption': (w, h) => {
     const s = Math.min(w, h);
     const cap = { font: 'Impact', size: 0.09 * s, w: 0.92 * w, stroke: 0.006 * s };
@@ -257,41 +250,47 @@ function textLines(c, l) {
   return out;
 }
 
-// Where a "follow the arrows" layer is at a given time: it travels along every
-// visible arrow in layer order, starting and ending just out of reach of the
-// first and last arrow so it slides in and out.
+// The "pass" animation, measured frame by frame from the original meme GIF.
+// PASS_Q is how far along the route the layer is at each PASS_T millisecond of a
+// 4030ms loop: 0 = resting at its home spot, 1 = resting off the edge at the
+// exit point, 2 = home again one canvas-height further on. The layer is drawn
+// twice, one canvas-height apart, so stacked copies of the GIF hand it along.
+const PASS_T = [1000,1070,1100,1130,1170,1200,1230,1270,1300,1330,1370,1400,1430,1470,1500,1530,1570,1600,1630,1670,1700,1730,1770,1800,1830,1870,1900,1930,1970,2000,2030,2060,2100,2130,2160,2200,2230,2260,2300,2330,2360,2400,2430,2460,2500,2530,2560,2600,2630,2660,2860,2900,3030,3100,3130,3160,3200,3230,3260,3300,3330,3360,3400,3430,3460,3500,3530,3560,3600,3630,3660,3700,3730,3760,3800,3830,3860,3900,3930,3960,4000,4030,4060,4100,4130,4160,4200,4230,4260,4300,4330,4360,4400,4430,4460,4500,4530,4560,4600,4630,4660,4700,4730,4760,5030];
+const PASS_Q = [0.009,0.013,0.017,0.027,0.038,0.045,0.054,0.061,0.068,0.08,0.098,0.112,0.132,0.156,0.177,0.218,0.254,0.275,0.291,0.312,0.335,0.367,0.404,0.436,0.49,0.533,0.559,0.587,0.623,0.639,0.655,0.685,0.72,0.766,0.795,0.821,0.844,0.866,0.886,0.902,0.908,0.918,0.934,0.947,0.96,0.977,0.983,0.99,0.993,0.996,1.007,1.01,1.014,1.014,1.017,1.03,1.04,1.046,1.056,1.072,1.082,1.095,1.114,1.124,1.134,1.156,1.179,1.218,1.257,1.276,1.306,1.341,1.367,1.397,1.438,1.465,1.495,1.535,1.562,1.593,1.631,1.659,1.688,1.724,1.748,1.775,1.808,1.826,1.848,1.875,1.891,1.908,1.926,1.941,1.952,1.966,1.974,1.983,1.99,1.996,1.999,2.003,2.005,2.006,2.01];
+function passQ(time, dur) {
+  let u = ((((time % dur) + dur) % dur) * PASS_MS) / dur;
+  if (u < PASS_T[0]) u += PASS_MS;
+  let i = 0;
+  while (i < PASS_T.length - 2 && PASS_T[i + 1] <= u) i++;
+  const f = (u - PASS_T[i]) / (PASS_T[i + 1] - PASS_T[i]);
+  return PASS_Q[i] + (PASS_Q[i + 1] - PASS_Q[i]) * f;
+}
+const passDefaults = (dir = 1) => ({ dur: PASS_MS, dir, bx: -0.085 * doc.w, by: (dir > 0 ? 0.992 : 0.008) * doc.h });
 function motionPos(l, time) {
-  const pts = [];
-  for (const a of doc.layers) if (a.type === 'arrow' && a.visible !== false) pts.push([a.x1, a.y1], [a.x2, a.y2]);
-  if (!pts.length) return l;
-  const pad = Math.max(l.w, l.h || 0) * 0.9;
-  const ext = (p, q) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1; return [p[0] + ((p[0] - q[0]) / d) * pad, p[1] + ((p[1] - q[1]) / d) * pad]; };
-  pts.unshift(ext(pts[0], pts[1]));
-  pts.push(ext(pts.at(-1), pts.at(-2)));
-  const lens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
-  const dur = l.motion.dur || 2000;
-  let d = ((time % dur) / dur) * lens.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < lens.length; i++) {
-    if (d <= lens[i] || i === lens.length - 1) {
-      const f = lens[i] ? d / lens[i] : 0;
-      return { x: pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, y: pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f };
-    }
-    d -= lens[i];
-  }
-  return l;
+  const m = { ...passDefaults(l.motion.dir || 1), ...l.motion };
+  const q = passQ(time, m.dur), wrap = doc.h * m.dir;
+  const f = q < 1 ? q : q - 1;
+  const from = q < 1 ? [l.x, l.y] : [m.bx, m.by], to = q < 1 ? [m.bx, m.by] : [l.x, l.y + wrap];
+  return { x: from[0] + (to[0] - from[0]) * f, y: from[1] + (to[1] - from[1]) * f, wrap };
 }
 const moving = (l) => l.motion && l.type !== 'arrow' && l.visible !== false;
-const hasMotion = () => doc.layers.some(moving) && doc.layers.some((l) => l.type === 'arrow' && l.visible !== false);
+const hasMotion = () => doc.layers.some(moving);
 const livePos = new Map(); // id -> where a moving layer was last drawn in the editor
 
 function drawLayer(c, l, clean, time) {
   // A moving layer holds still at its home position while it is selected.
   const pos = moving(l) && (clean || l.id !== selId) ? motionPos(l, time) : l;
-  if (!clean) livePos.set(l.id, pos);
+  if (!pos.wrap) { if (!clean) livePos.set(l.id, pos); drawAt(c, l, clean, time, pos); return; }
+  const twin = { x: pos.x, y: pos.y - pos.wrap };
+  if (!clean) livePos.set(l.id, twin.y >= 0 && twin.y <= doc.h ? twin : pos);
+  drawAt(c, l, clean, time, pos);
+  drawAt(c, l, clean, time, twin);
+}
+function drawAt(c, l, clean, time, pos) {
   c.save();
   if (l.type === 'arrow') {
     const dx = l.x2 - l.x1, dy = l.y2 - l.y1, len = Math.hypot(dx, dy) || 1;
-    const ux = dx / len, uy = dy / len, hl = Math.min(l.thick * 2.6, len), hw = l.thick * 1.6;
+    const ux = dx / len, uy = dy / len, hl = Math.min(l.thick * (l.hl || 2.6), len), hw = l.thick * (l.hw || 1.6);
     const bx = l.x2 - ux * hl, by = l.y2 - uy * hl;
     c.strokeStyle = c.fillStyle = l.color;
     c.lineWidth = l.thick;
@@ -319,7 +318,7 @@ function drawLayer(c, l, clean, time) {
       c.fillText(l.name || 'Image', 0, 0, l.w * 0.9);
     }
   } else if (l.type === 'text') {
-    const lines = textLines(c, l), lh = l.size * 1.2;
+    const lines = textLines(c, l), lh = l.size * (l.lh || 1.2);
     l.h = lines.length * lh;
     c.translate(pos.x, pos.y); c.rotate(l.rot);
     c.textAlign = l.align; c.textBaseline = 'middle'; c.fillStyle = l.color;
@@ -565,13 +564,13 @@ function buildProps() {
   }
   if (l.type !== 'arrow') {
     rows.push(row('Rotation', field('number', Math.round((l.rot * 180) / Math.PI), (v) => (l.rot = (v * Math.PI) / 180), { step: 1 })));
-    const follow = field('checkbox', !!l.motion, (v) => { if (v) l.motion = { dur: 2000 }; else delete l.motion; });
-    follow.addEventListener('change', buildProps);
-    rows.push(row('Follow arrows', follow));
+    const pass = field('checkbox', !!l.motion, (v) => { if (v) l.motion = passDefaults(); else delete l.motion; });
+    pass.addEventListener('change', buildProps);
+    rows.push(row('Pass it down', pass));
     if (l.motion) {
       rows.push(
-        row('Seconds', field('number', l.motion.dur / 1000, (v) => (l.motion.dur = Math.min(10000, Math.max(200, v * 1000))), { min: 0.2, max: 10, step: 0.1 })),
-        el('p', { className: 'hint', textContent: 'Travels along the arrows whenever it is not selected. Click the canvas background to watch it.' }));
+        row('Loop seconds', field('number', Math.round((l.motion.dur || PASS_MS) / 10) / 100, (v) => (l.motion.dur = Math.min(10000, Math.max(500, v * 1000))), { min: 0.5, max: 10, step: 0.01 })),
+        el('p', { className: 'hint', textContent: 'Where it sits now is where it pauses. It then slides off the left edge and comes back in from the other side. It plays whenever it is not selected: click the background to watch.' }));
     }
   }
   const acts = el('div', { className: 'btns' },
@@ -610,6 +609,7 @@ $('#size').addEventListener('change', (e) => {
   for (const l of doc.layers) {
     if (l.type === 'arrow') { l.x1 *= sx; l.x2 *= sx; l.y1 *= sy; l.y2 *= sy; l.thick *= s; continue; }
     l.x *= sx; l.y *= sy; l.w *= s;
+    if (l.motion && l.motion.bx != null) { l.motion.bx *= sx; l.motion.by *= sy; }
     if (l.type === 'image') l.h *= s; else { l.size *= s; l.stroke *= s; }
   }
   doc.w = w; doc.h = h;
@@ -698,12 +698,17 @@ function buildPalette(cnt, sr, sg, sb) {
 
 async function exportGif(progress) {
   const anims = animated();
-  const movers = hasMotion() ? doc.layers.filter(moving) : [];
-  const total = Math.min(10000, Math.max(...anims.map((a) => a.total), ...movers.map((l) => l.motion.dur || 2000)));
+  const movers = doc.layers.filter(moving);
+  const total = Math.min(10000, Math.max(...anims.map((a) => a.total), ...movers.map((l) => l.motion.dur || PASS_MS)));
   // A frame wherever any animated image changes, on GIF's 10ms grid, 20ms apart at least.
-  // Moving layers need a steady 25 frames a second on top of that.
+  // Moving layers use the original meme's own frame times, holds included.
   const cuts = new Set([0]);
-  if (movers.length) for (let t = 0; t < total; t += 40) cuts.add(t);
+  for (const l of movers) {
+    const dur = l.motion.dur || PASS_MS;
+    for (let base = 0; base < total; base += dur) {
+      for (const pt of PASS_T.slice(0, -1)) { const t = Math.round((base + ((pt % PASS_MS) * dur) / PASS_MS) / 10) * 10; if (t < total) cuts.add(t); }
+    }
+  }
   for (const a of anims) {
     for (let base = 0; base < total; base += a.total) {
       for (const f of a.frames) { const t = Math.round((base + f.t) / 10) * 10; if (t < total) cuts.add(t); }
@@ -717,7 +722,7 @@ async function exportGif(progress) {
   const W = Math.round(doc.w * k), H = Math.round(doc.h * k);
   const g = el('canvas', { width: W, height: H }).getContext('2d', { willReadFrequently: true });
   g.setTransform(k, 0, 0, k, 0, 0);
-  const grab = (t) => { draw(g, true, t + 1); return g.getImageData(0, 0, W, H).data; };
+  const grab = (t) => { draw(g, true, t + 0.01); return g.getImageData(0, 0, W, H).data; };
   const key = (d, i) => ((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3);
 
   const cnt = new Uint32Array(32768), sr = new Float64Array(32768), sg = new Float64Array(32768), sb = new Float64Array(32768);

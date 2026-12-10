@@ -8,7 +8,7 @@ A meme maker that runs entirely in the browser. Upload your own images, drop the
 - Move, resize and rotate anything on the canvas. Images can be cropped to a circle.
 - Templates give you empty slots: click one of your images to fill the next slot.
 - Animated GIF, WebP and APNG uploads keep playing, and a Download GIF button exports the result animated (up to 640px and 10 seconds).
-- Any image or text can "follow the arrows", so the profile picture slides down the arrows like the original meme. The fish is built in, so the "Pass the ___ down" template only needs your picture.
+- The "Pass the ___ down" template reproduces the original meme's animation: the picture glides to the fish, pauses, slides off the bottom-left and re-enters from the top, so stacked copies pass it along. Any image or text layer can use the same motion. The fish is built in, so the template only needs your picture.
 - Undo/redo, layer ordering, several canvas sizes, copy to clipboard.
 
 No build step: it is plain HTML, CSS and JavaScript. To run it locally, serve the folder with any static server, for example `python -m http.server`.
