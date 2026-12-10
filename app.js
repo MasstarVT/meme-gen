@@ -257,13 +257,31 @@ function textLines(c, l) {
 // twice, one canvas-height apart, so stacked copies of the GIF hand it along.
 const PASS_T = [1000,1070,1100,1130,1170,1200,1230,1270,1300,1330,1370,1400,1430,1470,1500,1530,1570,1600,1630,1670,1700,1730,1770,1800,1830,1870,1900,1930,1970,2000,2030,2060,2100,2130,2160,2200,2230,2260,2300,2330,2360,2400,2430,2460,2500,2530,2560,2600,2630,2660,2860,2900,3030,3100,3130,3160,3200,3230,3260,3300,3330,3360,3400,3430,3460,3500,3530,3560,3600,3630,3660,3700,3730,3760,3800,3830,3860,3900,3930,3960,4000,4030,4060,4100,4130,4160,4200,4230,4260,4300,4330,4360,4400,4430,4460,4500,4530,4560,4600,4630,4660,4700,4730,4760,5030];
 const PASS_Q = [0.009,0.013,0.017,0.027,0.038,0.045,0.054,0.061,0.068,0.08,0.098,0.112,0.132,0.156,0.177,0.218,0.254,0.275,0.291,0.312,0.335,0.367,0.404,0.436,0.49,0.533,0.559,0.587,0.623,0.639,0.655,0.685,0.72,0.766,0.795,0.821,0.844,0.866,0.886,0.902,0.908,0.918,0.934,0.947,0.96,0.977,0.983,0.99,0.993,0.996,1.007,1.01,1.014,1.014,1.017,1.03,1.04,1.046,1.056,1.072,1.082,1.095,1.114,1.124,1.134,1.156,1.179,1.218,1.257,1.276,1.306,1.341,1.367,1.397,1.438,1.465,1.495,1.535,1.562,1.593,1.631,1.659,1.688,1.724,1.748,1.775,1.808,1.826,1.848,1.875,1.891,1.908,1.926,1.941,1.952,1.966,1.974,1.983,1.99,1.996,1.999,2.003,2.005,2.006,2.01];
+// The measured curve has frame-to-frame jitter, so it is resampled every 10ms
+// and blurred a little (around a looping timeline) for an even glide.
+const PASS_SMOOTH = (() => {
+  const n = PASS_MS / 10, raw = [];
+  for (let k = 0, i = 0; k < n; k++) {
+    let u = k * 10;
+    if (u < PASS_T[0]) u += PASS_MS;
+    if (u < PASS_T[i]) i = 0;
+    while (i < PASS_T.length - 2 && PASS_T[i + 1] <= u) i++;
+    const q = PASS_Q[i] + ((PASS_Q[i + 1] - PASS_Q[i]) * (u - PASS_T[i])) / (PASS_T[i + 1] - PASS_T[i]);
+    raw.push(k * 10 < PASS_T[0] ? q : q + 2); // keep it rising through the loop point
+  }
+  const at = (k) => raw[((k % n) + n) % n] + 2 * Math.floor(k / n);
+  const R = 18, S = 7, out = [];
+  for (let k = 0; k <= n; k++) {
+    let sum = 0, wt = 0;
+    for (let j = -R; j <= R; j++) { const w = Math.exp((-j * j) / (2 * S * S)); sum += at(k + j) * w; wt += w; }
+    out.push(sum / wt);
+  }
+  return out;
+})();
 function passQ(time, dur) {
-  let u = ((((time % dur) + dur) % dur) * PASS_MS) / dur;
-  if (u < PASS_T[0]) u += PASS_MS;
-  let i = 0;
-  while (i < PASS_T.length - 2 && PASS_T[i + 1] <= u) i++;
-  const f = (u - PASS_T[i]) / (PASS_T[i + 1] - PASS_T[i]);
-  return PASS_Q[i] + (PASS_Q[i + 1] - PASS_Q[i]) * f;
+  const u = ((((time % dur) + dur) % dur) * (PASS_SMOOTH.length - 1)) / dur, i = Math.floor(u);
+  const q = PASS_SMOOTH[i] + (PASS_SMOOTH[Math.min(i + 1, PASS_SMOOTH.length - 1)] - PASS_SMOOTH[i]) * (u - i);
+  return ((q % 2) + 2) % 2;
 }
 const passDefaults = (dir = 1) => ({ dur: PASS_MS, dir, bx: -0.085 * doc.w, by: (dir > 0 ? 0.992 : 0.008) * doc.h });
 function motionPos(l, time) {
@@ -701,19 +719,9 @@ async function exportGif(progress) {
   const movers = doc.layers.filter(moving);
   const total = Math.min(10000, Math.max(...anims.map((a) => a.total), ...movers.map((l) => l.motion.dur || PASS_MS)));
   // A frame wherever any animated image changes, on GIF's 10ms grid, 20ms apart at least.
-  // Moving layers use the original meme's own frame times, holds included.
+  // Moving layers add a steady 50 frames a second, the fastest a GIF plays reliably.
   const cuts = new Set([0]);
-  for (const l of movers) {
-    const dur = l.motion.dur || PASS_MS;
-    for (let base = 0; base < total; base += dur) {
-      for (const pt of PASS_T.slice(0, -1)) { const t = Math.round((base + ((pt % PASS_MS) * dur) / PASS_MS) / 10) * 10; if (t < total) cuts.add(t); }
-    }
-  }
-  for (const a of anims) {
-    for (let base = 0; base < total; base += a.total) {
-      for (const f of a.frames) { const t = Math.round((base + f.t) / 10) * 10; if (t < total) cuts.add(t); }
-    }
-  }
+  if (movers.length) for (let t = 0; t <= total - 20; t += 20) cuts.add(t);
   const times = [];
   for (const t of [...cuts].sort((x, y) => x - y)) if (!times.length || t - times.at(-1) >= 20) times.push(t);
   const end = Math.max(Math.round(total / 10) * 10, times.at(-1) + 20);
